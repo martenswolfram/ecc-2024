@@ -1,0 +1,15 @@
+name: "g-p"
+color: "black"
+# marker: "o"
+linestyle: "dashdot"
+dist:
+- N: 20
+  pdf:
+    type: "gauss"
+    sigma_0: 1
+    prec_w: 0
+eig:
+  data_format: "dense"
+num_int_method:
+  type: "step_wise"
+  method: "matrix_exponential"

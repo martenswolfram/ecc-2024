@@ -1,0 +1,27 @@
+
+f:
+-
+  - "ind": [0, 1]
+    "coeff": 1
+-
+  - "ind": [0, 0]
+    "coeff": 0.
+  - "ind": [1, 0]
+    "coeff": 1
+  - "ind": [3, 0]
+    "coeff": -0.2
+  - "ind": [0, 1]
+    "coeff": -1
+  
+G:
+-
+  - []
+-
+  - 
+    - "ind": [0, 0]
+      "coeff": 1
+
+exact_type: "linear_damping"
+
+marginal_states:
+- [1, 2]

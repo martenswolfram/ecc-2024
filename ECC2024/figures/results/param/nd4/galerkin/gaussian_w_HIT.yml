@@ -1,0 +1,36 @@
+name: "g-w-HIT"
+color: "g"
+marker: "d"
+linestyle: "dashdot"
+p_hyp: 1.
+q_hyp: 1
+dist:
+- N: 36
+  pdf:
+    type: "gauss"
+    sigma_0: 1.5
+    sigma_w: 1.6
+- N: 36
+  pdf:
+    type: "gauss"
+    sigma_0: 1.5
+    sigma_w: 1.6
+- N: 36
+  pdf:
+    type: "gauss"
+    sigma_0: 1.5
+    sigma_w: 1.6
+- N: 36
+  pdf:
+    type: "gauss"
+    sigma_0: 1.5
+    sigma_w: 1.6
+eig:
+  # data_format: "dense"
+  data_format: "sparse"
+  k: 1
+  sigma: 0
+solve_stat: "least_squares_sparse"
+num_int_method:
+  type: "step_wise"
+  method: "RK4"

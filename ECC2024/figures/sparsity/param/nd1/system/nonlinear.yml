@@ -1,0 +1,20 @@
+# dot(x_0) = alpha_0 + alpha_1 * x_0 + alpha_2 * x_0**2 + alpha_3 * x_0**3 + sigma * noise
+
+f:
+-
+  - "ind": [0]
+    "coeff": 0.1 # alpha_0
+  - "ind": [1]
+    "coeff": 1 # alpha_1
+  - "ind": [3]
+    "coeff": -0.2 # alpha_3
+  
+G:
+-
+  - 
+    - "ind": [0]
+      "coeff": 1 # sigma
+
+exact_type: "nonlinear_add_noise"
+
+marginal_states: []

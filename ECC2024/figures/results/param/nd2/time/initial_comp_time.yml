@@ -1,0 +1,6 @@
+- type: "gauss"
+  mean: 0
+  sigma: 2
+- type: "gauss"
+  mean: 0
+  sigma: 2

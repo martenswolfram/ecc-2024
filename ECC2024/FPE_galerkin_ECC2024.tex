@@ -1,0 +1,667 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%2345678901234567890123456789012345678901234567890123456789012345678901234567890
+%        1         2         3         4         5         6         7         8
+
+\documentclass[letterpaper, 10 pt, conference]{sty/IEEEconf}  % Comment this line out if you need a4paper
+
+%\documentclass[a4paper, 10pt, conference]{ieeeconf}      % Use this line for a4 paper
+
+\IEEEoverridecommandlockouts                              % This command is only needed if 
+                                                          % you want to use the \thanks command
+
+\overrideIEEEmargins                                      % Needed to meet printer requirements.
+
+%In case you encounter the following error:
+%Error 1010 The PDF file may be corrupt (unable to open PDF file) OR
+%Error 1000 An error occurred while parsing a contents stream. Unable to analyze the PDF file.
+%This is a known problem with pdfLaTeX conversion filter. The file cannot be opened with acrobat reader
+%Please use one of the alternatives below to circumvent this error by uncommenting one or the other
+%\pdfobjcompresslevel=0
+%\pdfminorversion=4
+
+% See the \addtolength command later in the file to balance the column lengths
+% on the last page of the document
+
+% The following packages can be found on http:\\www.ctan.org
+\usepackage{graphicx} % for pdf, bitmapped graphics files
+%\usepackage{epsfig} % for postscript graphics files
+%\usepackage{mathptmx} % assumes new font selection scheme installed
+%\usepackage{times} % assumes new font selection scheme installed
+% \usepackage{amsthm} % for remark environment
+\usepackage{amsmath} % assumes amsmath package installed
+\usepackage{amssymb}  % assumes amsmath package installed
+\usepackage{bbm} % for indicator function
+\usepackage{cite}
+\usepackage{hyperref}
+\usepackage{xcolor} % \textcolor
+
+\title{\LARGE \bf
+Transient Solutions of the Fokker-Planck Equation using a Galerkin-Method with Weighted Test Functions
+}
+
+
+\author{Wolfram Martens$^{1}$ and Riccardo Ferrari$^{1}$% <-this % stops a space
+\thanks{$^{1}$Both authors are with Delft Center for Systems and Control, TUDelft, Netherlands
+        {\tt\small \{w.martens,r.ferrari\}@tudelft.nl}}%
+}
+
+\newtheorem{remark}{Remark}
+\newtheorem{definition}{Definition}
+\newtheorem{assumption}{Assumption}
+
+\begin{document}
+
+
+
+\maketitle
+\thispagestyle{empty}
+\pagestyle{empty}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{abstract}
+
+        This article addresses the computation of stationary and transient solutions of the Fokker-Planck equation for nonlinear stochastic processes. We extend a Galerkin-method, which was previously used to compute stationary solutions for nonlinear mechanical systems, by a generalized formulation of the test function space, including the original approach as a limit. The use of weighted test functions improves the performance in the stationary setting and enables the computation of transient solutions. The properties of the resulting linear system of equations are discussed, and results for stationary and transient probability density functions for nonlinear 1D-, 2D- and 4D-systems are presented.
+
+\end{abstract}
+
+% \section{OPEN QUESTIONS}
+% \begin{itemize}
+%         \item \textbf{``taylored''}: First, I used \textit{adaptive}, but the term is problematic because it may suggest more than what it is. There is no automatic adaptation. \textit{customized}?
+% \end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{INTRODUCTION}\label{sec:intro}
+
+The ability to assess the probabilistic behaviour of dynamical systems under uncertainty is essential for the safe operation of modern technical systems. Example applications of uncertainty propagation include, but are not limited to, stochastic optimal control \cite{Annunziato2010,Anita2021}, model predictive control \cite{Buehler2016,Zheng2020}, probabilistic model validation \cite{Halder2014} and nonlinear filtering \cite{BarShalom_2004,Daum2005,Sarka2013}.
+
+Many stochastic dynamical systems can be modeled by diffusion processes (DPs), for which the probability density function (pdf) can be computed via the Fokker-Planck equation (FPE), a partial differential equation in the pdf \cite{Gardiner2004}. The example of nonlinear filtering illustrates how solutions of the FPE have the potential to fill a gap among the most commonly used techniques for nonlinear stochastic systems. One important class of filters builds on parametric representations of the pdf, most prominently using its first- and second-order moments, as in nonlinear extensions of the Kalman-Filter (KF). Advanced filters also track higher-order moments, but linearization errors and over-simplification can result in filter inconsistency and divergence \cite{BarShalom_2004}. Sequential Monte-Carlo methods represent a non-parametric alternative for complex pdfs and highly nonlinear systems \cite{Sarka2013}. Particle filters (PFs) are broadly applicable, even for high-dimensional systems, and are the de-facto standard where KF extensions are insufficient. However, the point-wise pdf representation gives rise to sample empoverishment and degeneracy for many PF implementations \cite{Daum2011}.
+
+Solving the FPE in practice is still a fundamental challenge, and various numerical computation methods exist in the literature. In \cite{Challa2000} a simple Finite-Difference method (FDM) is used to propagate the pdf between measurements, whereas \cite{Kumar2012} demonstrates the use of a meshless partition-of-unity Finite-Element method (FEM). \cite{Caluya2019} uses proximal recursion to transform the problem to a smooth convex optimization, avoiding discretization of the state space. Other numerical FPE solution methods include cell-to-cell mapping \cite{Hsu2010} and the path-integral method \cite{Naess2000}. 
+
+This article builds on a Galerkin-method that expands initial pdf approximations in a finite-dimensional function space \cite{Wedig1999, vonWagner2000}. Extensions and technical applications of this approach were discussed in \cite{Martens_nonlinear_dynamics_2012,Martens_european_physics_journal_2013}, but only for stationary FPE solutions. Unlike FEM, another instance of the Galerkin-method, our approach avoids state space discretization and supports infinite supports, rather than assuming a finite domain outside of which the pdf is zero. Furthermore, it is possible, but not necessary, to include prior knowledge about the exact pdf.
+
+The main contributions are the following. We propose a generalization of the test function space by means of additional weighting functions, including \cite{Martens_nonlinear_dynamics_2012} as a limit. The structure and characteristic properties of the resulting linear system are discussed for a specific class of basis functions. We propose a hyperbolic index truncation (HIT) scheme, as previously applied in Polynomial Chaos expansion \cite{Xiu2002,Blatman2011,Steppich2023}, to manage the computational cost for higher-dimensional systems. Results are presented for stationary and transient FPE solutions, with an improved performance over \cite{Martens_nonlinear_dynamics_2012}.
+
+The paper is structured as follows. Section \ref{sec:general_concept} discusses the Galerkin-method and the generalized formulation of the test function space for 1D-systems. Section \ref{sec:linear_system} examines the resulting linear system, which is extended in Section \ref{sec:multivar} to the multivariate case. Section \ref{sec:results} presents results for 1D-, 2D- and 4D-systems, using exact solutions and Monte-Carlo simulation (MCS) as reference. Finally, Section \ref{sec:discussion_summary} provides a summary of our contributions and a discussion.
+
+\section{GENERAL CONCEPT}\label{sec:general_concept}
+A 1D-DP is used to outline the general concept of the approach in \cite{Martens_nonlinear_dynamics_2012} and our proposed extensions.
+
+\textit{Notation:} We use non-bold letters for scalar expressions, and bold-face letters for vectors (lower-case) and matrices (upper-case). Random variables are denoted by upper-case upright letters.  
+\subsection{Diffusion process and FPE}
+\begin{definition}[1D-diffusion process]
+        The stochastic differential equation in It\^o-form
+        \begin{align}
+                \text{d}\text{X}_t = f(t, \text{X}_t)\text{d}t + g(t, \text{X}_t)\text{d}\text{W}_t,\label{eq:1D_diffusion}
+        \end{align}
+        describes a 1D-diffusion process $\text{X}_t$, where $\text{d}\text{W}_t$ denotes the increment of a 1D-Wiener process.        
+\end{definition}
+\begin{definition}[1D-Fokker-Planck equation]
+        The joint pdf $p(t, x)$ of $X_t$ is described by the 1D-FPE \cite{Gardiner2004}
+        \begin{align}
+                \dot{p}(t, x) = -\left(f(t, x)p(t, x)\right)' + \frac{1}{2}\left(b(t, x)p(t, x)\right)'',\label{eq:1D_FPE}
+        \end{align}
+        where $b(t, x) = g(t, x)^2$, and $\dot{()}$ and $()', ()''$ denote partial derivatives with respect to $t$ and $x$, respectively.                
+\end{definition}
+\begin{assumption}[Polynomial drift and diffusion]\label{ass:pol_drift_diff}
+        Throughout the paper, we as\-su\-me time-invariant, polynomial drift and diffusion terms, $f(t, x)=f(x)=\sum_{i=0}^{N_f}a^f_i x^i$ and $b(t, x)=b(x)=\sum_{i=0}^{N_b}a^b_i x^i$.
+\end{assumption}
+
+\subsection{Approximate solution and weak FPE formulation}
+Exact solutions $p(t, x)$ of \eqref{eq:1D_FPE} are known only for very limited classes of problems (some of which will be used as reference solutions in this paper). Hence, for realistic applications one should resort to numerical FPE solutions.
+
+Our approach considers approximations $\tilde{p}(t, x)$ of the form
+\begin{align}
+        \tilde{p}(t, x) = \sum_{n=0}^Nc_n(t)u_n(x) = \boldsymbol{u}(x)^T\boldsymbol{c}(t),\label{eq:p_expansion}
+\end{align}
+where $\boldsymbol{u}(x) = \left[u_0(x), \cdots, u_N(x)\right]^T$ is a basis of an $(N + 1)$-di\-men\-sio\-nal function space $U$ in the state variable $x$. For constant $c_n(t) = c_n$, \eqref{eq:p_expansion} reduces to the approach in \cite{Martens_nonlinear_dynamics_2012}.
+
+\begin{definition}[FPE Residual]
+        The FPE residual for the approximate solution reads $R(\tilde{p}) = -\dot{\tilde{p}} -\left(f\tilde{p}\right)' + \frac{1}{2}\left(b\tilde{p}\right)''$.
+\end{definition}
+
+The expansion coefficients $\boldsymbol{c}(t)$ are determined in the sense of a Galerkin-method, where $R(\tilde{p})$ 
+is required to be orthogonal to an $(N + 1)$-dimensional test function space $V$. Assuming that $\boldsymbol{v}(x) = \left[v_0(x), \cdots, v_N(x)\right]^T$ is a basis of $V$, we can write
+\begin{align}
+        \left<\boldsymbol{v}, R(\tilde{p})\right>_{L_2} = \int_\mathbb{R}\boldsymbol{v}(x)R(\tilde{p}(x)) \text{d}x = \boldsymbol{0}.
+\end{align}
+If we further select $\boldsymbol{u}(x), \boldsymbol{v}(x)$, such that $\left<v_m, u_n\right> = \delta_{mn}$, where $\delta_{mn}$ denotes the Kronecker symbol, we get
+\begin{align}
+        \dot{\boldsymbol{c}}(t) =& \underbrace{\left(\boldsymbol{H}^f + \frac{1}{2}\boldsymbol{H}^b\right)}_{\boldsymbol{H}}\boldsymbol{c}(t),\text{ where}\label{eq:matrix_dyn}\\
+        \boldsymbol{H}^f =& -\int_\mathbb{R}\boldsymbol{v}(x)\left(f(x)\boldsymbol{u}(x)^T\right)' \text{d}x\label{eq:H_f},\\
+        \boldsymbol{H}^b =& \int_\mathbb{R}\boldsymbol{v}(x)\left(b(x)\boldsymbol{u}(x)^T\right)'' \text{d}x.\label{eq:H_b}
+\end{align}
+
+\subsection{\texorpdfstring{Eigenvalues of $\boldsymbol{H}$ for ergodic system}{Eigenvalues of H for ergodic system}}\label{subsec:stable_H}
+
+If a unique stationary pdf $p_\text{stat}(x)$ exists for the FPE with $\dot{p} = 0$ in \eqref{eq:1D_FPE}, then we expect a non-trivial and unique constant solution for $\boldsymbol{c}(t) = \boldsymbol{c}_\text{stat}$, which solves
+\begin{align}
+        \boldsymbol{0} = \boldsymbol{H}\boldsymbol{c}_\text{stat}.\label{eq:matrix_stat}
+\end{align}
+Hence, $\boldsymbol{H}$ should have a rank-defect of exactly 1, corresponding to a single 0-eigenvalue. Furthermore, if the diffusion process is ergodic, such that $p(t, x)\rightarrow p_\text{stat}(x)$ for $t \rightarrow \infty$, we expect that $\boldsymbol{c}(t)\rightarrow \boldsymbol{c}_\text{stat}$ in \eqref{eq:matrix_dyn}, and hence that all non-zero eigenvalues of $\boldsymbol{H}$ are negative.
+
+\subsection{Solution and test function space}
+As in \cite{Martens_nonlinear_dynamics_2012}, the solution functions $u_n(x)$ are defined as products of polynomials $a_n(x) = \sum_{i = 0}^n\alpha_{ni}x^i$ with an initial approximation of the (time-invariant) pdf $p_0(x)$. Let $\boldsymbol{a}(x) = \left[a_0(x), \cdots, a_N(x)\right]^T$ denote a polynomial basis up to order $N$, so that $\boldsymbol{u}(x) = \boldsymbol{a}(x)p_0(x)$ represents a basis of $U$. The approximate solution $\tilde{p}(t, x)$ then reads
+\begin{align}
+        \tilde{p}(t, x) = \boldsymbol{u}(x)^T\boldsymbol{c}(t) = \boldsymbol{a}(x)^Tp_0(x)\boldsymbol{c}(t).\label{eq:tilde_p}
+\end{align}
+Contrary to \cite{Martens_nonlinear_dynamics_2012}, we select the test function space as products of polynomials with an additional weighting function $p_w(x)$,
+\begin{align}
+        \boldsymbol{v}(x) = \zeta \boldsymbol{a}(x)p_w(x)\label{eq:test_function_basis}
+\end{align}
+with normalizing constant $\zeta$. $p_w(x)$ and $p_0(x)$ are generally different, but both are valid pdfs with $p(x)\ge 0, \forall x \in \mathbb{R}$ and $\int_\mathbb{R}p(x)\ \text{d}x = 1$.
+\begin{assumption}\label{ass:pdfs_vanish}
+        Being regular pdfs, we assume that $p_0(x)$ and $p_w(x)$ and their derivatives vanish for $|x|\rightarrow \infty$.
+\end{assumption}
+
+As a result, integration by parts of \eqref{eq:H_f} and \eqref{eq:H_b} yields
+\begin{align}
+        \boldsymbol{H}^f =& \int_{\mathbb{R}}\boldsymbol{v}'(x)f(x)\boldsymbol{u}(x)^T \text{d}x\label{eq:H_f_after_ibp}\\
+        \boldsymbol{H}^b =& \int_{\mathbb{R}}\boldsymbol{v}''(x)b(x)\boldsymbol{u}(x)^T \text{d}x.\label{eq:H_b_after_ibp}
+\end{align}
+We introduce the \textit{combined pdf} $p_c(x) = \zeta p_0(x) p_w(x)$, where $\zeta$ is the same as in \eqref{eq:test_function_basis} and is chosen such that $\int_{\mathbb{R}}p_c(x)\ \text{d}x = 1$. The polynomials $a_n(x)$ are defined to be orthogonal with $p_c(x)$ as weighting function,
+\begin{align}
+        \left<a_m, a_n\right>_{p_c} =\int_{\mathbb{R}}a_m(x) a_n(x) p_c(x)\ \text{d}x = \delta_{mn}.\label{eq:pol_orthogonality}
+\end{align}
+In principle, $p_0$ and $p_w$ can be any pdfs for which the integrals in \eqref{eq:H_f_after_ibp} and \eqref{eq:H_b_after_ibp} exist, and $p_0$ can be selected to entail known features of the exact solution \cite{vonWagner2000,Martens_european_physics_journal_2013}. 
+
+\begin{definition}[Central-Gaussian distribution]
+        In the following, $n^\text{central}_\sigma(x)$ denotes a central (i.e. zero-mean) Gaussian distribution with variance $\sigma^2$.
+\end{definition}
+
+The following discussions are limited to central Gaussian $p_0(x)$ and $p_w(x)$ with variances $\sigma^2_0$ and $\sigma^2_w$.
+
+\section{SPARSITY OF THE SYSTEM MATRIX}\label{sec:linear_system}
+As a result of the FPE being linear in $p(t, x)$, our approach is cha\-rac\-te\-rized by the matrix $\boldsymbol{H}$ in \eqref{eq:matrix_dyn} and \eqref{eq:matrix_stat}. In the stationary case, we need to algebraically solve the linear ho\-mo\-ge\-ne\-ous system \eqref{eq:matrix_stat}, whereas the transient case implies integration of the dynamic system \eqref{eq:matrix_dyn}. In both cases, it is critical that, as the size of $\boldsymbol{H}$ increases, only a small number of its elements are non-zero. In this section we discuss $\boldsymbol{H}$'s sparsity, which is a consequence of the orthogonality of the selected polynomial basis \eqref{eq:pol_orthogonality}.
+
+Although our approach is shown in Section \ref{sec:results} to outperform \cite{Martens_nonlinear_dynamics_2012} both in the stationary and in the transient case, Section \ref{subsec:plain_pol} revisits the structure of $\boldsymbol{H}$ for plain-polynomial test functions in view of the matrix properties discussed in Section \ref{subsec:stable_H}. Subsequently, Section \ref{subsec:weighted_pol} outlines how this structure changes for weighted-polynomial test functions.
+ 
+\subsection{Plain-polynomial test functions}\label{subsec:plain_pol}
+In \cite{Martens_nonlinear_dynamics_2012}, plain basis polynomials are used as test functions, so that $\boldsymbol{v}(x) = \boldsymbol{a}(x)$ and $p_c(x) = p_0(x)$ in \eqref{eq:pol_orthogonality}, and the resulting polynomial basis is a scaled generalization of Hermite-polynomials. The test function derivatives in \eqref{eq:H_f_after_ibp} are given simply by the polynomial derivatives, $\boldsymbol{v}'(x) = \boldsymbol{a}'(x)$. Because the derivative of any polynomial can be expressed in terms of (lower-order) basis polynomials, $a_m'(x) = \sum_{k=0}^{m - 1}\eta'_{mk} a_k(x)$, we can write
+\begin{align}
+        \boldsymbol{v}'(x) = \boldsymbol{E}'\boldsymbol{v}(x),\label{eq:test_func_der}
+\end{align}
+where $\boldsymbol{E}'=[\eta'_{n_1n_2}]\in \mathbb{R}^{(N + 1) \times (N + 1)}$ is a lower-triangular matrix with zero-diagonal. Furthermore, Hermite polynomials have the convenient property that $a_m'(x) = \eta'_{m} a_{m-1}(x)$, which also applies for the scaled Hermite polynomials. As a result, $\boldsymbol{E}'$ has non-zeros only on the first sub-diagonal.
+
+Due to Assumption \ref{ass:pol_drift_diff}, the drift term can be expressed in terms of the basis polynomials, $f(x) = \sum_{k = 0}^{N} \eta_{k}^f a_k(x)$, given that $N^f \le N$. Let $\mathbf{M}\in \mathbb{R}^{(N + 1) \times (N + 1) \times (N + 1)}$ denote a symmetric three-way tensor whose elements are the weighted integrals over three basis polynomials,
+\begin{align}
+        m_{n_1n_2n_3} = \int_{\mathbb{R}} &a_{n_1}(x) a_{n_2}(x) a_{n_3}(x) p_c(x) \text{d}x.\label{eq:mu_n1n2n3}
+\end{align}
+We can now write
+\begin{align}
+        \boldsymbol{H}^f &= \boldsymbol{E}'\sum_{k = 0}^{N}\eta^f_k\boldsymbol{M}_k,\label{eq:H_f_final}
+\end{align}
+where $\boldsymbol{M}_k\in \mathbb{R}^{(N + 1) \times (N + 1)}$ is the $k$th matrix-slice of $\mathbf{M}$.
+\begin{remark}
+        $\boldsymbol{M}_k$ is sparse for $k\ll N$, because $m_{n_1n_2n_3} = 0$ whenever $n_i > n_j + n_k$ for any $i, j, k$, due to the orthogonality of the basis polynomials.
+\end{remark}
+
+Similar to \eqref{eq:H_f_final}, $\boldsymbol{H}^b$ is written as
+\begin{align}
+        \boldsymbol{H}^b &= \underbrace{\boldsymbol{E}' \boldsymbol{E}'}_{\boldsymbol{E}''}\sum_{k = 0}^{N}\eta^b_k\boldsymbol{M}_k.\label{eq:H_b_final}
+\end{align}
+In \eqref{eq:H_b_final}, $\boldsymbol{E}'' = \boldsymbol{E}' \boldsymbol{E}' \in \mathbb{R}^{(N + 1) \times (N + 1)}$ results from the second-order derivative representation of $\boldsymbol{v}(x)$ and has non-zeros only on the second sub-diagonal.
+
+For illustration of the resulting $\boldsymbol{H}$-matrix we consider a 1D-DP \eqref{eq:1D_diffusion} with cubical drift and additive diffusion,
+\begin{align}
+        f(x) = \beta x + \gamma x^3, \quad b(x) = \sigma^2,
+        \label{eq:1D_example}
+\end{align}
+where $\gamma$ must be negative for stability. Fig. \ref{fig:H_gaussian_p_w} (left) shows the sparsity pattern of $\boldsymbol{H}$ for \eqref{eq:1D_example} with $\beta, \gamma, \sigma\ne 0$.
+
+\begin{figure}
+        \centering
+        \vspace{5pt}
+        \includegraphics[width=0.65\linewidth]{figures/sparsity/H_gaussian_p_w_manually_cropped.eps}
+        \caption{Sparsity pattern of $\boldsymbol{H}$ for cubical diffusion process with additive noise \eqref{eq:1D_example}, Gaussian $p_0(x)$ and $N = 20$. Left: Plain-polynomial test functions, Right: Gaussian $p_w(x)$.}
+        \label{fig:H_gaussian_p_w}
+\end{figure}
+
+% \begin{figure}
+%         \centering
+%         \includegraphics[width=0.85\linewidth]{figures/sparsity/Ed_and_H_gaussian_p_manually_cropped.pdf}
+%         \caption{Sparsity pattern of $\boldsymbol{E}'$, $\boldsymbol{E}''$ and $\boldsymbol{H}$ for Gaussian $p_0$ and cubical diffusion process with additive noise \eqref{eq:1D_example}, $N = 20$.}
+%         \label{fig:Ed_and_H_gaussian_p}
+% \end{figure}
+
+\begin{remark}
+        The first row of $\boldsymbol{H}$ is always zero, which is a result of $\boldsymbol{E}'$'s and $\boldsymbol{E}''$'s first rows being zero. This guarantees at least one non-trivial stationary solution of \eqref{eq:matrix_stat}, in accordance with Section \ref{subsec:stable_H}.
+\end{remark}
+
+\subsection{Weighted-polynomial test functions}\label{subsec:weighted_pol}
+This section inspects the structure of $\boldsymbol{H}$ for test functions with $p_w(x) = n^\text{central}_{\sigma_w}(x)$, so that the combined pdf is $p_c(x) = n^\text{central}_{\sigma_c}(x)$ with $\frac{1}{\sigma_c^2} = \frac{1}{\sigma_0^2} + \frac{1}{\sigma_w^2}$.
+
+The derivatives of $\boldsymbol{v}(x)$ now involve derivation of the exponential function in $n^\text{central}_{\sigma_w}(x)$, so that $\boldsymbol{v}'(x)$ and $\boldsymbol{v}''(x)$ are no longer expressed by lower-order basis functions as in \eqref{eq:test_func_der}. Instead, application of the chain-rule results in
+\begin{align}
+        \boldsymbol{v}'(x) = \boldsymbol{E}'\boldsymbol{v}^{N + 1}(x), \quad \boldsymbol{v}''(x) = \boldsymbol{E}''\boldsymbol{v}^{N + 2}(x),
+\end{align}
+where $\boldsymbol{v}^{N + 1}(x)$ and $\boldsymbol{v}^{N + 2}(x)$ are obtained by expanding the test function basis with $v_{N + 1}(x)$ and $v_{N + 2}(x)$, and $\boldsymbol{E}' \in \mathbb{R}^{(N + 1) \times (N + 2)}, \boldsymbol{E}'' \in \mathbb{R}^{(N + 1) \times (N + 3)}$. Note that, although $v_{N + 1}(x)$ and $v_{N + 2}(x)$ are used to construct $\boldsymbol{H}$, they are not used as test functions in the Galerkin-scheme.
+
+$\boldsymbol{E}'$ and $\boldsymbol{E}''$ are no longer square and have non-zero elements below and above the diagonal. The sparsity of $\boldsymbol{H}$ for \eqref{eq:1D_example} and Gaussian $p_w(x)$ is shown in Fig. \ref{fig:H_gaussian_p_w} (right).
+
+\begin{remark}
+        For $\sigma_w < \infty$, the first row of $\boldsymbol{H}$ is no longer zero, so that the required zero-eigenvalue according to Section \ref{subsec:stable_H} is no longer obvious. Indeed, $\boldsymbol{H}$ may have full-rank for poorly chosen $\sigma_w$, but we observed in practice that $\sigma_w$ can be selected to achieve the expected eigenvalue properties according to Section \ref{subsec:stable_H}.
+\end{remark}
+\begin{remark}
+        For large $\sigma_w$, the weighting function $p_w(x)$ acts like a constant in the region of interest, and the test functions are equivalent to the plain polynomials. As a result, for $\sigma_w \rightarrow \infty$ the matrix $\boldsymbol{H}$ approaches the result from Sec\-tion \ref{subsec:plain_pol}, including the property that the first row is zero.
+\end{remark}
+
+% \begin{figure}
+%         \centering
+%         \includegraphics[width=0.85\linewidth]{figures/sparsity/Ed_and_H_gaussian_w_manually_cropped.pdf}
+%         \caption{Sparsity pattern of $\boldsymbol{E}'$, $\boldsymbol{E}''$ and $\boldsymbol{H}$ for Gaussian $p_0, p_w, p_c$ and cubical diffusion process with additive noise \eqref{eq:1D_example}, $N = 20$.}
+%         \label{fig:Ed_and_H_gaussian_w}
+% \end{figure}
+
+% (Fig. \ref{fig:Ed} will show the sparsity patterns of $\boldsymbol{E}_N'$ and $\boldsymbol{E}_N''$ for specific orthogonal polynomial bases).
+
+\section{MULTIVARIATE DIFFUSION PROCESSES}\label{sec:multivar}
+\subsection{Multivariate diffusion process and FPE}
+\begin{definition}[Multivariate diffusion process]
+        In the multivariate case, we have $\boldsymbol{x}, \mathbf{X}_t \in \mathbb{R}^d$, and
+        \begin{align}
+                \text{d}\mathbf{X}_t = \boldsymbol{f}(\mathbf{X}_t)\text{d}t + \boldsymbol{G}(\mathbf{X}_t)\text{d}\mathbf{W}_t\label{eq:nD_diffusion}
+        \end{align}
+        describes a multivariate diffusion process, where $\mathbf{W}_t\in \mathbb{R}^{d_w}$ denotes the increment of a ${d_w}$-di\-men\-sio\-nal Wiener process.        
+\end{definition}
+
+\begin{definition}[Multivariate Fokker-Planck equation]
+        The corresponding FPE reads
+        \begin{align}
+                \frac{\partial p(t,\boldsymbol{x})}{\partial t}=&-\sum_{i=1}^d\frac{\partial}{\partial x_i} \left\{ p(t,\boldsymbol{x}) f_i(\boldsymbol{x})\right\}+\nonumber\\
+                &\frac{1}{2}\sum_{i=1}^d\sum_{j=1}^d\frac{\partial^2}{\partial x_i\partial x_j} \left\{ p(t,\boldsymbol{x}) B_{ij}(\boldsymbol{x})\right\},\label{eq:generalFPE}
+        \end{align}
+        where $\boldsymbol{B}(\boldsymbol{x}) = \boldsymbol{G}(\boldsymbol{x})\boldsymbol{G}(\boldsymbol{x})^T \in \mathbb{R}^{d \times d}$.                
+\end{definition}
+
+We search for approximate solutions of \eqref{eq:generalFPE} of the form
+\begin{align}
+        \tilde{p}(t, \boldsymbol{x}) = \boldsymbol{u}(\boldsymbol{x})^T\boldsymbol{c}(t),\label{eq:p_expansion_nd}
+\end{align}
+similar to \eqref{eq:p_expansion}, where univariate pdfs and polynomials are replaced by their multivariate counterparts, e.g.
+\begin{align}
+        u_{n_1, \cdots, n_d}(\boldsymbol{x}) &= a_{n_1, \cdots, n_d}(\boldsymbol{x})p_0(\boldsymbol{x}).
+\end{align}
+If the maximum polynomial order for each state variable $x_l$ is $N_l$, the dimension of $U$ and $V$ is $N_\text{total}=\prod_l (N_l + 1)$. The resulting matrix $\boldsymbol{H} \in \mathbb{R}^{N_\text{total}\times N_\text{total}}$ is given by
+\begin{align}
+        \boldsymbol{H} =& \sum_{i=1}^d\boldsymbol{H}^{f_i} + \frac{1}{2}\sum_{i=1}^d\sum_{j=1}^d\boldsymbol{H}^{B_{ij}},\label{eq:H_f_H_B_nd}
+\end{align}
+where
+\begin{align}
+        \boldsymbol{H}^{f_i}=& \int_{\mathbb{R}^d}\frac{\partial \boldsymbol{v}(\boldsymbol{x})}{\partial x_i}f_i(\boldsymbol{x})\boldsymbol{u}(\boldsymbol{x})^T \text{d}x_1 \cdots \text{d}x_d\label{eq:H_f_nd_i}\\
+        \boldsymbol{H}^{B_{ij}}=&\int_{\mathbb{R}^d}\frac{\partial^2 \boldsymbol{v}(\boldsymbol{x})}{\partial x_i\partial x_j}B_{ij}(\boldsymbol{x})\boldsymbol{u}(\boldsymbol{x})^T \text{d}x_1 \cdots \text{d}x_d,\label{eq:H_B_nd_ij}
+\end{align}
+after integration by parts, subject to equivalent assumptions about $p_0(\boldsymbol{x})$ and $p_w(\boldsymbol{x})$ as in Assumption \ref{ass:pdfs_vanish}.
+
+\subsection{\texorpdfstring{Decoupled $p_0$, $p_w$, $p_c$}{Decoupled p0, pw, pc}}\label{subsec:decoupled}
+The computation of the integrals in $\boldsymbol{H}^{f_i}$ and $\boldsymbol{H}^{B_{ij}}$ is generally not tractable for higher system dimensions, such as $d>3$. However, if we select $p_0(\boldsymbol{x})$ and $p_w(\boldsymbol{x})$ decoupled in the state variables, $p_0(\boldsymbol{x}) = p_0^{(1)}(x_1) \cdots p_0^{(d)}(x_d)$, then $\boldsymbol{u}(\boldsymbol{x})$ and $\boldsymbol{v}(\boldsymbol{x})$ can also be written in decoupled form, using univariate polynomials $\boldsymbol{a}^{(l)}(x_l)$ as in the 1D-case.
+
+The partial derivatives in \eqref{eq:H_f_nd_i} are simply
+\begin{align}
+        \frac{\partial \boldsymbol{v}(\boldsymbol{x})}{\partial x_i} = v^{(1)}_{n_1}(x_1) \cdots {v^{(i)}_{n_i}}'(x_i) \cdots v^{(d)}_{n_d}(x_d),
+\end{align}
+and similarly for the second-order derivatives, meaning that all the derivative representations used in the 1D-case can be applied to the multivariate expressions in \eqref{eq:H_f_nd_i} and \eqref{eq:H_B_nd_ij}. Finally, the multivariate integrals can be computed as products of tractable univariate integrals in the state variables.
+
+Note that it is possible to address strong dependence between some state variables by using partially coupled basis-functions, resulting in multivariate (but still low-dimensional) pdfs and polynomials, and their integrals. In this paper, however, we focus on fully decoupled basis-functions and their capabilities to reproduce even strongly coupled pdfs (see results in Sec. \ref{sec:results}).
+
+For illustration we consider a 2D-diffusion process that describes a single-degree-of-freedom (SDOF) oscillator of Duffing type with external force excitation (additive noise) \cite{vonWagner2000}. Let $x_1$ and $x_2$ denote the displacement and the velocity of a mechanical oscillator, and
+\begin{align}
+        \boldsymbol{f}(\boldsymbol{x}) = \left[x_2, f(x_1) + \varepsilon x_2\right]^T, \boldsymbol{B}(\boldsymbol{x}) = \text{diag}(0, \sigma^2),\label{eq:2D_example}
+        % \boldsymbol{f}(\boldsymbol{x}) = \left(
+        %         \begin{array}{c}
+        %                 x_2\\
+        %                 f(x_1) + \varepsilon x_2
+        %         \end{array}
+        % \right), \boldsymbol{B}(\boldsymbol{x}) = \left(
+        %         \begin{array}{cc}
+        %                 0 & 0\\
+        %                 0 & \sigma^2
+        %         \end{array}
+        % \right),\label{eq:2D_example}
+\end{align}
+with $f(x)$ as in \eqref{eq:1D_example}, and $\varepsilon<0$ for the resulting system to be stable. The resulting sparsity pattern of $\boldsymbol{H}$ is shown in Fig. \ref{fig:H_2d_full_and_trunc} (left) for Gaussian $p^{(1)}_0, p^{(1)}_w, p^{(2)}_0, p^{(2)}_w$.
+\begin{figure}
+        \centering
+        \vspace{5pt}
+        \includegraphics[width=0.67\linewidth]{figures/sparsity/H_2d_full_and_trunc_manually_cropped.eps}
+        \caption{Sparsity pattern of $\boldsymbol{H}$-matrix for Duffing-type diffusion process with additive noise \eqref{eq:2D_example} ($N_1 = N_2 = 8$) using Gaussian $p_0, p_w$. The HIT parameters are $q = \infty$ (no HIT active, left) and $q = 0.8$ (right). The order of the resulting systems is $N_\text{total} = 81$ and $N_\text{total} = 34$, respectively.}
+        \label{fig:H_2d_full_and_trunc}
+\end{figure}
+
+\subsection{Hyperbolic index truncation}
+If the multivariate polynomials are expanded with equal order in each state, $N_1=\cdots=N_d$, the overall system dimension $N_\text{total}$ increases exponentially with $d$. In previous work \cite{Martens_nonlinear_dynamics_2012}, many of the $N_l$ were hence kept at low orders, at the cost of depending on good initial approximations $p_0$.
+
+In the context of polynomial chaos expansion it has been observed that expansion orders can be reduced for coupling terms between the states using \textit{hyperbolic index truncation} (HIT) schemes \cite{Blatman2011}. In a similar spirit we define the set of admissible indices by
+\begin{align}
+        \mathcal{A}^{\boldsymbol{N}}_{q}\equiv \left\{\boldsymbol{n}\in \mathbb{N}^d: \left(\textstyle\sum_{l = 1}^d \left(n_l/N_l\right)^q\right)^\frac{1}{q}\le 1\right\},\label{eq:HIT}
+\end{align}
+with $q > 0$. For $q = \infty$, no HIT is active and \textit{all} coupling polynomial terms are considered, equivalent to \cite{Martens_nonlinear_dynamics_2012} and the system shown in Fig. \ref{fig:H_2d_full_and_trunc} (left). Application of \eqref{eq:HIT} with smaller $q$ allows to maintain considerably higher expansion orders in each state dimension while managing the overall computational cost. Fig. \ref{fig:H_2d_full_and_trunc} (right) shows the $\boldsymbol{H}$-matrix for an identical system and configuration where $q = 0.8$ in \eqref{eq:HIT}. 
+
+\section{RESULTS}\label{sec:results}
+\subsection{1D-diffusion process}
+We begin by considering stationary solutions of the nonlinear system \eqref{eq:1D_example}. For $\gamma<0$, the exact solution reads
+\begin{align}
+        p_\text{stat}^\text{exact}(x) = c \exp\left(2\sigma^{-2} F(x)\right),\label{eq:exact_stat_1d}
+\end{align}
+where $F'(x) = f(x)$ from \eqref{eq:1D_example} and $c$ is a normalization constant, which can be verified by equating coefficients in the stationary FPE \eqref{eq:1D_FPE} with $\dot{p}=0$.
+
+We consider the following configurations for central Gaussian $p_0$ and $p_w$:
+\begin{itemize}
+        \item ``g-p'': $\sigma_0 {=} 1, \sigma_w {=} \infty$ (plain-\textit{polynomial} $v_n$ as in \cite{Martens_nonlinear_dynamics_2012}).
+        \item ``g-w'': $\sigma_0 {=} 1, \sigma_w {=} 1.2$ (\textit{weighted}-polynomial $v_n$).
+\end{itemize}
+
+Fig. \ref{fig:results_combined_1d} (left) shows the stationary pdf results and the error $err(x) = \tilde{p}_\text{stat}(x) - p_\text{stat}^\text{exact}(x)$ for $\beta=1, \gamma=-0.2$ in \eqref{eq:1D_example} and $N=30$, and demonstrates how weighted test functions outperform plain-polynomial test functions for identical $p_0$. Fig. \ref{fig:results_combined_1d} (right) shows the pdf-evolution over time initialized with a central-Gaussian pdf ($\sigma_\text{init}=0.5$), compared with MCS using Euler-Maruyama integration and $N_\text{MC} = 10^5$ realizations.
+
+\begin{figure}
+        \centering
+        \vspace{5pt}
+        \includegraphics[width=0.9\linewidth]{figures/results/results_combined_1d.eps}
+        \caption{Left: Stationary pdf and pdf error for Gaussian $p_0, p_w$ with plain-polynomial (``g-p'') and weighted-polynomial (``g-w'') test functions for 1D-diffusion process \eqref{eq:1D_example}, $N = 30$. The exact stationary solution and initial ap\-proxi\-ma\-tion $p_0(x)$ are also shown for reference. Right: Pdf-evolution $p(t, x)$ for \eqref{eq:1D_example}, $N = 30$, compared with MCS (``MC'') using Euler-Maruyama integration and $N_\text{MC} = 10^5$ realizations.}
+        \label{fig:results_combined_1d}
+\end{figure}
+
+The eigenvalues of the resulting $\boldsymbol{H}$-matrices for both configurations are as expected, according to Section \ref{subsec:stable_H}: All eigenvalues are negative except a single one that is zero, and the corresponding eigenvector represents the stationary solution of \eqref{eq:matrix_stat}. 
+
+% \begin{figure}
+%         \centering
+%         \caption{Pdf-evolution for \eqref{eq:1D_example}, $N = 20$, compared with numerical integration (Euler-Maruyama, ``MC'').}
+%         \label{fig:pdf_evol_1d}
+% \end{figure}
+
+\subsection{2D-diffusion processes}
+For the 2D-diffusion process \eqref{eq:2D_example} we consider the same configurations as in the 1D-case, with identical $\sigma^2_0$ and $\sigma^2_w$ for $x_1$ and $x_2$. Further, a third configuration ``g-w-HIT'' is added with HIT-parameter $q=0.8$. Fig. \ref{fig:results_combined_2d_stat} (left) shows the stationary pdf for \eqref{eq:2D_example} using the ``g-w-HIT''-configuration with expansion orders $N_i=30$. The system size is $N_\text{total} = (30 + 1)^2 = 961$ for ``g-p'' and ``g-w'', and $N_\text{total} = 381$ for ``g-w-HIT''.
+
+\begin{figure}
+        \centering
+        \includegraphics[width=0.9\linewidth]{figures/results/results_combined_2d_stat.eps}
+        \caption{Left: Stationary pdf $p_\text{stat}(x_1, x_2)$ for SDOF-oscillator \eqref{eq:2D_example} using ``g-w-HIT'' and $N_1 = N_2 = 30$. Right: Computation times required to achieve a certain accuracy for the stationary solution $p_\text{stat}(x_1, x_2)$ for \eqref{eq:2D_example}. The polynomial expansion orders $N_1, N_2$ for ``g-p'', ``g-w'' and ``g-w-HIT'' were varied from 10 to 60. MCS result ``MC'' shown for comparison, with number of MC-realizations $N_\text{MC}$ varied from $10^2$ to $10^6$.}
+        \label{fig:results_combined_2d_stat}
+\end{figure}
+
+For negative $\gamma$ in \eqref{eq:1D_example} and $\varepsilon$ in \eqref{eq:2D_example}, the exact stationary pdf for \eqref{eq:2D_example} reads
+\begin{align}
+        p_\text{stat}^\text{exact}(x_1, x_2) = c \exp\left(2\sigma^{-2} F(x_1)\right)n^\text{central}_{\sigma_2}(x_2),\label{eq:exact_stat_2d}
+\end{align}
+with $F'(x) = f(x)$ as in \eqref{eq:exact_stat_1d} and $\sigma_2^2 = -\frac{\sigma^2}{2 \varepsilon}$ \cite{vonWagner2000}. The fact that the 2D-example \eqref{eq:2D_example} has an exact stationary reference solution allows us to inspect how a desired accuracy affects the required computation times. Fig. \ref{fig:results_combined_2d_stat} (right) shows the CPU times of ``g-p'', ``g-w'', ``g-w-HIT'' for varying polynomial expansion orders from $N_1, N_2 = 10$ to $60$ over the integrated squared error $ISE = \int err(\boldsymbol{x})^2 \text{d}\boldsymbol{x}$. For qualitative comparison, we also plot MCS computation times for varying numbers of realizations resulting in different accuracies. Stationary solutions are obtained by simulating over long enough periods of time $T_\text{stat}$, such that a quasi-stationary state is reached. $T_\text{stat} = 20$ was determined empirically, and the number of realizations was varied from $N_\text{MC} = 10^2$ to $10^6$. All computations were performed using Python on a Dell computer with 12th Gen Intel(R) Core(TM) i7-1265U processor @ 1.8 GHz and 16GB RAM.
+\begin{remark}
+        The comparison with MCS is only qualitative, as further optimization options such as parallelization or higher-order integration schemes were not explored.
+\end{remark}
+
+\begin{figure}
+        \centering
+        \vspace{5pt}
+        \includegraphics[width=0.99\linewidth]{figures/results/pdf_evol_2d_reduced.eps}
+        \caption{Pdf-evolution $p(t, x_1, x_2)$ for SDOF-oscillator \eqref{eq:2D_example} using ``g-w-HIT'' and $N_1 = N_2 = 30$.}
+        \label{fig:pdf_evol_2d}
+\end{figure}
+
+Fig. \ref{fig:pdf_evol_2d} shows the pdf result for different $t$ using ``g-w-HIT'' with $N_1 = N_2 = 30$, using a central Gaussian with covariance matrix $\boldsymbol{\Sigma}_\text{init} = \text{diag}\left(0.25, 0.25\right)$ as initial pdf.
+
+\subsection{4D-diffusion process}
+We consider a system of 2 randomly excited Van-der-Pol oscillators, coupled via linear spring and damping elements,
+\begin{align}
+        \boldsymbol{f}(\boldsymbol{x}) =& \left(
+                \begin{array}{l}
+                        x_2\\
+                        \beta x_1 + \rho(1 + \varepsilon x_1^2) x_2 + \gamma x_3 + \kappa x_4\\
+                        x_4\\
+                        \beta x_3 + \rho(1 + \varepsilon x_3^2) x_4 + \gamma x_1 + \kappa x_2
+                \end{array}
+        \right)\nonumber\\
+        \boldsymbol{B}(\boldsymbol{x}) =& \text{diag}\left(0, \sigma^2, 0, \sigma^2\right),
+        \label{eq:4D_example}
+\end{align}
+with parameter values $\rho = \gamma = \kappa = 0.2, \beta = -0.8, \varepsilon = -0.2, \sigma = 1$. A ``g-w-HIT'' configuration was used ($q=1, N_i = 36$), resulting in $N_\text{total} = 91{,}376$ instead of $N_\text{total} = (36 + 1)^4 = 1{,}874{,}161$, and a matrix density of $7.9\times 10^{-7}$.
+
+For lack of exact stationary reference solutions, we use MCS to simulate over a long enough period of time to reach quasi-stationarity ($T_\text{stat} = 50$). Fig. \ref{fig:pdf_4d} shows different stationary marginal pdfs as computed by the Galerkin-method (top) compared with MCS ($N_\text{MC}=10^5$, bottom). Equation \eqref{eq:matrix_stat} was solved using an iterative least-squares solver from Python's \texttt{scipy.sparse} library in $\sim$20s for this configuration.
+
+\begin{figure}
+        \centering
+        \vspace{5pt}
+        \includegraphics[width=0.99\linewidth]{figures/results/pdf_4d_plain.eps}
+        \caption{Top row: Stationary marginal pdfs $p_\text{stat}(x_1, x_2)$, $p_\text{stat}(x_1, x_3)$, $p_\text{stat}(x_2, x_4)$ for 2DOF Van-der-Pol oscillator \eqref{eq:4D_example}, $N_i = 36, q=1$. Bottom row: MCS result at $T=50$ for comparison using $N_\text{MC}=10^5$ realizations.}
+        \label{fig:pdf_4d}
+\end{figure}
+
+The deterministic Van-der-Pol oscillator exhibits a limit-cycle behavior that results in crater-like pdfs under stochastic excitation \cite{Kumar2006}, which is preserved in $p_\text{stat}(x_1, x_2)$ of the 2DOF-system. Strong correlation between the displacements and velocities of the two bodies, due to the coupling spring and damping elements, is successfully reproduced in $p_\text{stat}(x_1, x_3)$ and $p_\text{stat}(x_2, x_4)$, in spite of assuming $p_0$ and $p_w$ independent in the state variables (see Sec. \ref{subsec:decoupled}).
+
+Fig. \ref{fig:pdf_evol_4d} shows the transient 1D-marginal displacement and velocity densities of one of the oscillators, $p(t, x_1)$ and $p(t, x_2)$, compared with MCS ($N_\text{MC}=10^5$). Here, the initial pdf was a Gaussian with mean $\boldsymbol{\mu}_\text{init} = (3, 0, -3, 0)^T$ and covariance matrix $\boldsymbol{\Sigma}_\text{init} = \text{diag}\left(0.5, 0.5, 0.5, 0.5\right)$.
+
+\begin{figure}
+        \centering
+        \includegraphics[width=0.8\linewidth]{figures/results/pdf_evol_4d.eps}
+        \caption{Marginal pdf evolutions $p(t, x_1), p(t, x_2)$ for 2DOF Van-der-Pol oscillator \eqref{eq:4D_example}, $N_i = 36, q=1$. MCS result for comparison using $N_\text{MC}=10^5$ realizations.}
+        \label{fig:pdf_evol_4d}
+\end{figure}
+
+
+\section{SUMMARY AND DISCUSSION}\label{sec:discussion_summary}
+We have demonstrated how the Galerkin-method presented in \cite{vonWagner2000} and \cite{Martens_nonlinear_dynamics_2012} can be generalized using weighted test functions. We discussed the structure of the resulting sparse linear systems, and applied hyperbolic index truncation to manage the computational cost for large systems. The performance was improved in the stationary case, and first results for transient FPE solutions were presented using this approach.
+
+For the time being, suitable parameters for the initial approximation and weighting function are found empirically to yield non-positive eigenvalues according to Section \ref{subsec:stable_H}, but inappropriate parameters have been observed to lead to instability. A better understanding is necessary of what causes positive eigenvalues in the first place, so that suitable parameters can be found reliably for a given system. Furthermore, we expect that the structure and sparsity of the linear system for large expansion orders can be further exploited. Optimized solvers for high-dimensional systems could benefit from the specific structure, e.g. using sparse-tensor representations and tensor decompositions \cite{Kolda2009, Sun2014}.
+
+The proposed method bears potential for nonlinear filtering due to its non-parametric and continuous representation of the pdf. We demonstrated how non-Gaussian pdfs can be propagated based on nonlinear system models, and the next step is to update the expansion coefficients based on nonlinear measurement models. A key question is how such updates can be realized directly, without the need to compute or integrate the underlying high-dimensional joint pdfs.
+
+% Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+
+% Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+
+% Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+
+% Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+
+% Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+
+% Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+
+% Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+
+% Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+
+% Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+
+% Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+
+% Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+
+% Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+
+% \pagebreak
+% \section{NEXT SECTION}
+
+% This template provides authors with most of the formatting specifications needed for preparing electronic versions of their papers. All standard paper components have been specified for three reasons: (1) ease of use when formatting individual papers, (2) automatic compliance to electronic requirements that facilitate the concurrent or later production of electronic products, and (3) conformity of style throughout a conference proceedings. Margins, column widths, line spacing, and type styles are built-in; examples of the type styles are provided throughout this document and are identified in italic type, within parentheses, following the example. Some components, such as multi-leveled equations, graphics, and tables are not prescribed, although the various table text styles are provided. The formatter will need to create these components, incorporating the applicable criteria that follow.
+
+% \section{PROCEDURE FOR PAPER SUBMISSION}
+
+% \subsection{Selecting a Template (Heading 2)}
+
+% First, confirm that you have the correct template for your paper size. This template has been tailored for output on the US-letter paper size. 
+% It may be used for A4 paper size if the paper size setting is suitably modified.
+
+% \subsection{Maintaining the Integrity of the Specifications}
+
+% The template is used to format your paper and style the text. All margins, column widths, line spaces, and text fonts are prescribed; please do not alter them. You may note peculiarities. For example, the head margin in this template measures proportionately more than is customary. This measurement and others are deliberate, using specifications that anticipate your paper as one part of the entire proceedings, and not as an independent document. Please do not revise any of the current designations
+
+% \section{MATH}
+
+% Before you begin to format your paper, first write and save the content as a separate text file. Keep your text and graphic files separate until after the text has been formatted and styled. Do not use hard tabs, and limit use of hard returns to only one return at the end of a paragraph. Do not add any kind of pagination anywhere in the paper. Do not number text heads-the template will do that for you.
+
+% Finally, complete content and organizational editing before formatting. Please take note of the following items when proofreading spelling and grammar:
+
+% \subsection{Abbreviations and Acronyms} Define abbreviations and acronyms the first time they are used in the text, even after they have been defined in the abstract. Abbreviations such as IEEE, SI, MKS, CGS, sc, dc, and rms do not have to be defined. Do not use abbreviations in the title or heads unless they are unavoidable.
+
+% \subsection{Units}
+
+% \begin{itemize}
+
+% \item Use either SI (MKS) or CGS as primary units. (SI units are encouraged.) English units may be used as secondary units (in parentheses). An exception would be the use of English units as identifiers in trade, such as ``3.5-inch disk drive''.
+% \item Avoid combining SI and CGS units, such as current in amperes and magnetic field in oersteds. This often leads to confusion because equations do not balance dimensionally. If you must use mixed units, clearly state the units for each quantity that you use in an equation.
+% \item Do not mix complete spellings and abbreviations of units: ``Wb/m2'' or ``webers per square meter'', not ``webers/m2''.  Spell out units when they appear in text: ``. . . a few henries'', not ``. . . a few H''.
+% \item Use a zero before decimal points: ``0.25'', not ``.25''. Use ``cm3'', not ``cc''. (bullet list)
+
+% \end{itemize}
+
+
+% \subsection{Equations}
+
+% The equations are an exception to the prescribed specifications of this template. You will need to determine whether or not your equation should be typed using either the Times New Roman or the Symbol font (please no other font). To create multileveled equations, it may be necessary to treat the equation as a graphic and insert it into the text after your paper is styled. Number equations consecutively. Equation numbers, within parentheses, are to position flush right, as in (1), using a right tab stop. To make your equations more compact, you may use the solidus ( / ), the exp function, or appropriate exponents. Italicize Roman symbols for quantities and variables, but not Greek symbols. Use a long dash rather than a hyphen for a minus sign. Punctuate equations with commas or periods when they are part of a sentence, as in
+
+% $$
+% \alpha + \beta = \chi \eqno{(1)}
+% $$
+
+% Note that the equation is centered using a center tab stop. Be sure that the symbols in your equation have been defined before or immediately following the equation. Use ``(1)'', not ``Eq. (1)'' or ``equation (1)'', except at the beginning of a sentence: ``Equation (1) is . . .''
+
+% \subsection{Some Common Mistakes}
+% \begin{itemize}
+
+
+% \item The word ``data'' is plural, not singular.
+% \item The subscript for the permeability of vacuum ?0, and other common scientific constants, is zero with subscript formatting, not a lowercase letter ``o''.
+% \item In American English, commas, semi-/colons, periods, question and exclamation marks are located within quotation marks only when a complete thought or name is cited, such as a title or full quotation. When quotation marks are used, instead of a bold or italic typeface, to highlight a word or phrase, punctuation should appear outside of the quotation marks. A parenthetical phrase or statement at the end of a sentence is punctuated outside of the closing parenthesis (like this). (A parenthetical sentence is punctuated within the parentheses.)
+% \item A graph within a graph is an ``inset'', not an ``insert''. The word alternatively is preferred to the word ``alternately'' (unless you really mean something that alternates).
+% \item Do not use the word ``essentially'' to mean ``approximately'' or ``effectively''.
+% \item In your paper title, if the words ``that uses'' can accurately replace the word ``using'', capitalize the ``u''; if not, keep using lower-cased.
+% \item Be aware of the different meanings of the homophones ``affect'' and ``effect'', ``complement'' and ``compliment'', ``discreet'' and ``discrete'', ``principal'' and ``principle''.
+% \item Do not confuse ``imply'' and ``infer''.
+% \item The prefix ``non'' is not a word; it should be joined to the word it modifies, usually without a hyphen.
+% \item There is no period after the ``et'' in the Latin abbreviation ``et al.''.
+% \item The abbreviation ``i.e.'' means ``that is'', and the abbreviation ``e.g.'' means ``for example''.
+
+% \end{itemize}
+
+
+% \section{USING THE TEMPLATE}
+
+% Use this sample document as your LaTeX source file to create your document. Save this file as {\bf root.tex}. You have to make sure to use the cls file that came with this distribution. If you use a different style file, you cannot expect to get required margins. Note also that when you are creating your out PDF file, the source file is only part of the equation. {\it Your \TeX\ $\rightarrow$ PDF filter determines the output file size. Even if you make all the specifications to output a letter file in the source - if your filter is set to produce A4, you will only get A4 output. }
+
+% It is impossible to account for all possible situation, one would encounter using \TeX. If you are using multiple \TeX\ files you must make sure that the ``MAIN`` source file is called root.tex - this is particularly important if your conference is using PaperPlaza's built in \TeX\ to PDF conversion tool.
+
+% \subsection{Headings, etc}
+
+% Text heads organize the topics on a relational, hierarchical basis. For example, the paper title is the primary text head because all subsequent material relates and elaborates on this one topic. If there are two or more sub-topics, the next level head (uppercase Roman numerals) should be used and, conversely, if there are not at least two sub-topics, then no subheads should be introduced. Styles named ``Heading 1'', ``Heading 2'', ``Heading 3'', and ``Heading 4'' are prescribed.
+
+% \subsection{Fig.s and Tables}
+
+% Positioning Fig.s and Tables: Place figures and tables at the top and bottom of columns. Avoid placing them in the middle of columns. Large figures and tables may span across both columns. Fig. captions should be below the figures; table heads should appear above the tables. Insert figures and tables after they are cited in the text. Use the abbreviation ``Fig. 1'', even at the beginning of a sentence.
+
+% \begin{table}[h]
+% \caption{An Example of a Table}
+% \label{table_example}
+% \begin{center}
+% \begin{tabular}{|c||c|}
+% \hline
+% One & Two\\
+% \hline
+% Three & Four\\
+% \hline
+% \end{tabular}
+% \end{center}
+% \end{table}
+
+
+%    \begin{figure}[thpb]
+%       \centering
+%       \framebox{\parbox{3in}{We suggest that you use a text box to insert a graphic (which is ideally a 300 dpi TIFF or EPS file, with all fonts embedded) because, in an document, this method is somewhat more stable than directly inserting a picture.
+% }}
+%       %\includegraphics[scale=1.0]{figurefile}
+%       \caption{Inductance of oscillation winding on amorphous
+%        magnetic core versus DC bias magnetic field}
+%       \label{figurelabel}
+%    \end{figure}
+   
+
+% Fig. Labels: Use 8 point Times New Roman for Fig. labels. Use words rather than symbols or abbreviations when writing Fig. axis labels to avoid confusing the reader. As an example, write the quantity ``Magnetization'', or ``Magnetization, M'', not just ``M''. If including units in the label, present them within parentheses. Do not label axes only with units. In the example, write ``Magnetization (A/m)'' or ``Magnetization {A[m(1)]}'', not just ``A/m''. Do not label axes with a ratio of quantities and units. For example, write ``Temperature (K)'', not ``Temperature/K.''
+
+% \section{CONCLUSIONS}
+
+% A conclusion section is not required. Although a conclusion may review the main points of the paper, do not replicate the abstract as the conclusion. A conclusion might elaborate on the importance of the work or suggest applications and extensions. 
+
+% \addtolength{\textheight}{-12cm}   % This command serves to balance the column lengths
+%                                   % on the last page of the document manually. It shortens
+%                                   % the textheight of the last page by a suitable amount.
+%                                   % This command does not take effect until the next page
+%                                   % so it should come on the page before the last. Make
+%                                   % sure that you do not shorten the textheight too much.
+
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% \section*{APPENDIX}
+
+% Appendixes should appear before the acknowledgment.
+
+% \section*{ACKNOWLEDGMENT}
+
+% The preferred spelling of the word ``acknowledgment'' in America is without an ``e'' after the ``g''. Avoid the stilted expression, ``One of us (R. B. G.) thanks . . .''  Instead, try ``R. B. G. thanks''. Put sponsor acknowledgments in the unnumbered footnote on the first page.
+
+
+
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+%TODO Fix 
+\begin{thebibliography}{99}
+        \bibitem{Anita2021} \c{S}. Ani\c{t}a, ``Optimal Control of Stochastic Differential Equations via Fokker-Planck Equations,'' in Applied Mathematics and Optimization 84(2), 2021, pp. 1555--1583.
+        \bibitem{Annunziato2010} M. Annunziato, A. Borzì, ``Optimal control of probability density functions of stochastic processes,'' in Mathematical Modelling And Analysis 15(4), 2010, pp. 393--407.
+        \bibitem{Buehler2016} E. A. Buehler, J. A. Paulson, A. Mesbah, ``Lyapunov-based stochastic nonlinear model predictive control: Shaping the state probability distribution functions,'' Proceedings of the American Control Conference (ACC), 2016, pp. 5389--5394.
+        \bibitem{Zheng2020} J. Zheng, G. Laparra, G. Zhu, M. Li, ``Aggregate Power Control of Heterogeneous TCL Populations Governed by Fokker--Planck Equations,'' IEEE Transactions on Control Systems Technology, 28(5), pp. 1915--1927, 2020.
+        \bibitem{Halder2014} A. Halder, R. Bhattacharya, ``Probabilistic model validation for uncertain nonlinear systems,'' Automatica 50(8), 2014, pp. 2038--2050.
+        \bibitem{Daum2005} F. Daum, ``Nonlinear filters: beyond the Kalman filter,'' in IEEE Aerospace and Electronic Systems Magazine, 20(8), 2005, pp. 57--69.
+        \bibitem{BarShalom_2004} Y. Bar-Shalom, X.R. Li, T. Kirubarajan, ``Estimation with Applications to Tracking and Navigation: Theory, Algorithms and Software,'' Wiley, 2004.
+        \bibitem{Sarka2013} S. S\"arkk\"a, ``Bayesian Filtering and Smoothing,'' Cambridge University Press, 2013.
+        \bibitem{Gardiner2004} C.W. Gardiner, ``Handbook of Stochastic Methods,'' Third Edition, Springer, Berlin, 2004.
+        \bibitem{Daum2011} F. Daum, J. Huang, ``Particle degeneracy: root cause and solution,'' in Proceedings of SPIE - The International Society for Optical Engineering 8050, 2011.        
+        \bibitem{Challa2000} S. Challa and Y. Bar-Shalom, ``Nonlinear filter design using Fokker-Planck-Kolmogorov probability density evolutions,'' IEEE Transactions on Aerospace and Electronic Systems, 36(1), pp. 309--315, 2000.
+        \bibitem{Kumar2012} M. Kumar, S. Chakravorty, ``Nonlinear Filter Based on the Fokker-Planck Equation,'' Journal of Guidance, Control, and Dynamics, 35(1), p. 68--79, 2012.
+        \bibitem{Caluya2019} K.F. Caluya, A. Halder, ``Proximal Recursion for Solving the Fokker-Planck Equation,'' Proceedings of the American Control Conference (ACC), 2019, pp. 4098-4103.
+        \bibitem{Hsu2010} C.S. Hsu, ``Cell-to-Cell Mapping: A Method of Global Analysis for Nonlinear Systems,'' Springer, 2010.
+        \bibitem{Naess2000} A. Naess and V. Moe, ``Efficient path integration methods for nonlinear dynamic systems,'' in Probabilistic Engineering Mechanics, 15(2), 2000, pp. 221--231
+        \bibitem{Wedig1999} W.V. Wedig, U. von Wagner, ``Extended Laguerre polynomials for nonlinear stochastic systems,'' in Computational Stochastic Mechanics, 1999, pp. 293--298.
+        \bibitem{vonWagner2000} U. von Wagner, W.V. Wedig, ``On the Calculation of Stationary Solutions of Multi-Dimensional Fokker-Planck Equations by Orthogonal Functions,'' in Nonlinear Dynamics 21, 2000, pp. 289--306.
+        \bibitem{Martens_nonlinear_dynamics_2012} W. Martens, U. von Wagner, V. Mehrmann, ``Calculation of high-dimensional probability density functions of stochastically excited nonlinear mechanical systems,'' in Nonlinear Dynamics 67(3), 2012, pp. 2089--2099.
+        % \bibitem{Martens_dissertation_2014} W. Martens, ``On the solution of the Fokker-Planck-Equation for multi-dimensional nonlinear mechanical systems,'' in Berichte aus dem Maschinenbau, Shaker Verlag, Aachen, 2014.
+        \bibitem{Martens_european_physics_journal_2013} W. Martens, U. von Wagner, G. Litak, ``Stationary response of nonlinear magneto-piezoelectric energy harvester systems under stochastic excitation,'' European Physical Journal Special Topics 222, 2013, pp. 1665--1673.
+        \bibitem{Xiu2002} D. Xiu, G.E. Karniadakis, ``The Wiener--Askey Polynomial Chaos for Stochastic Differential Equations,'' in SIAM Journal on Scientific Computing 24(2), 2002, pp. 619--644.
+        \bibitem{Blatman2011} G. Blatman, B. Sudret, ``Adaptive sparse polynomial chaos expansion based on least angle regression,'' in Journal of Computational Physics 230(6), 2011, pp. 2345--2367.
+        \bibitem{Steppich2023} F. Steppich, M. Gerdts, ``Time Evolution of the State Probability Density Function by Iterative Polynomial Chaos Expansion,'' Proceedings of the European Control Conference (ECC), 2023.
+        \bibitem{Kumar2006} P. Kumar, S. Narayanan, ``Solution of Fokker-Planck equation by finite element and finite difference methods for nonlinear systems,'' in Sadhana 31, 2006, pp. 445--461.
+        \bibitem{Sun2014} Y. Sun, M. Kumar. ``A tensor decomposition approach to high dimensional stationary Fokker-Planck equations,'' Proceedings of the American Control Conference (ACC), 2014.
+        \bibitem{Kolda2009} T.G. Kolda, B.W. Bader, ``Tensor decompositions
+        and applications,'' SIAM Review, 51(3), 2009, pp. 455--500.
+        
+        % \bibitem{c1} G. O. Young, ``Synthetic structure of industrial plastics (Book style with paper title and editor),'' 	in Plastics, 2nd ed. vol. 3, J. Peters, Ed.  New York: McGraw-Hill, 1964, pp. 15--64.
+        % \bibitem{c2} W.-K. Chen, Linear Networks and Systems (Book style).	Belmont, CA: Wadsworth, 1993, pp. 123--135.
+        % \bibitem{c3} H. Poor, An Introduction to Signal Detection and Estimation.   New York: Springer-Verlag, 1985, ch. 4.
+        % \bibitem{c4} B. Smith, ``An approach to graphs of linear forms (Unpublished work style),'' unpublished.
+        % \bibitem{c5} E. H. Miller, ``A note on reflector arrays (Periodical style--Accepted for publication),'' IEEE Trans. Antennas Propagat., to be publised.
+        % \bibitem{c6} J. Wang, ``Fundamentals of erbium-doped fiber amplifiers arrays (Periodical style--Submitted for publication),'' IEEE J. Quantum Electron., submitted for publication.
+        % \bibitem{c7} C. J. Kaufman, Rocky Mountain Research Lab., Boulder, CO, private communication, May 1995.
+        % \bibitem{c8} Y. Yorozu, M. Hirano, K. Oka, and Y. Tagawa, ``Electron spectroscopy studies on magneto-optical media and plastic substrate interfaces(Translation Journals style),'' IEEE Transl. J. Magn.Jpn., vol. 2, Aug. 1987, pp. 740--741 [Dig. 9th Annu. Conf. Magnetics Japan, 1982, p. 301].
+        % \bibitem{c9} M. Young, The Techincal Writers Handbook.  Mill Valley, CA: University Science, 1989.
+        % \bibitem{c10} J. U. Duncombe, ``Infrared navigation--Part I: An assessment of feasibility (Periodical style),'' IEEE Trans. Electron Devices, vol. ED-11, pp. 34--39, Jan. 1959.
+        % \bibitem{c11} S. Chen, B. Mulgrew, and P. M. Grant, ``A clustering technique for digital communications channel equalization using radial basis function networks,'' IEEE Trans. Neural Networks, vol. 4, pp. 570--578, July 1993.
+        % \bibitem{c12} R. W. Lucky, ``Automatic equalization for digital communication,'' Bell Syst. Tech. J., vol. 44, no. 4, pp. 547--588, Apr. 1965.
+        % \bibitem{c13} S. P. Bingulac, ``On the compatibility of adaptive controllers (Published Conference Proceedings style),'' in Proc. 4th Annu. Allerton Conf. Circuits and Systems Theory, New York, 1994, pp. 8--16.
+        % \bibitem{c14} G. R. Faulhaber, ``Design of service systems with priority reservation,'' in Conf. Rec. 1995 IEEE Int. Conf. Communications, pp. 3--8.
+        % \bibitem{c15} W. D. Doyle, ``Magnetization reversal in films with biaxial anisotropy,'' in 1987 Proc. INTERMAG Conf., pp. 2.2-1--2.2-6.
+        % \bibitem{c16} G. W. Juette and L. E. Zeffanella, ``Radio noise currents n short sections on bundle conductors (Presented Conference Paper style),'' presented at the IEEE Summer power Meeting, Dallas, TX, June 22--27, 1990, Paper 90 SM 690-0 PWRS.
+        % \bibitem{c17} J. G. Kreifeldt, ``An analysis of surface-detected EMG as an amplitude-modulated noise,'' presented at the 1989 Int. Conf. Medicine and Biological Engineering, Chicago, IL.
+        % \bibitem{c18} J. Williams, ``Narrow-band analyzer (Thesis or Dissertation style),'' Ph.D. dissertation, Dept. Elect. Eng., Harvard Univ., Cambridge, MA, 1993. 
+        % \bibitem{c19} N. Kawasaki, ``Parametric study of thermal and chemical nonequilibrium nozzle flow,'' M.S. thesis, Dept. Electron. Eng., Osaka Univ., Osaka, Japan, 1993.
+        % \bibitem{c20} J. P. Wilkinson, ``Nonlinear resonant circuit devices (Patent style),'' U.S. Patent 3 624 12, July 16, 1990. 
+
+\end{thebibliography}
+
+
+
+
+\end{document}

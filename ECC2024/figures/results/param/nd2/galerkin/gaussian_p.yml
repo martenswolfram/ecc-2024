@@ -1,0 +1,23 @@
+name: "g-p"
+color: "c"
+marker: "s"
+linestyle: "dashed"
+p_hyp: 1.
+q_hyp: "inf"
+dist:
+- N: 30
+  pdf:
+    type: "gauss"
+    sigma_0: 1.
+    prec_w: 0
+- N: 30
+  pdf:
+    type: "gauss"
+    sigma_0: 1.
+    prec_w: 0.
+eig:
+  data_format: "dense"
+solve_stat: "least_squares_dense"
+num_int_method:
+  type: "step_wise"
+  method: "matrix_exponential"

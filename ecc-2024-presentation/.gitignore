@@ -1,0 +1,16 @@
+icons/*
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.bcf
+*.fls
+*.log
+*.nav
+*.out
+*.run.xml
+*.snm
+*.synctex.gz
+*.toc
+*.vrb
+*.pdf

@@ -1,0 +1,14 @@
+*_venv/*
+*.pyc
+*.egg-info/*
+*.mp4
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.blg
+*.bbl
+*.pdf
+!FPE_galerkin_ECC2024.pdf

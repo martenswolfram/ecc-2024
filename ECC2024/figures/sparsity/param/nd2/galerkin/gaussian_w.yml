@@ -1,0 +1,18 @@
+name: "gaussian"
+color: "green"
+dist:
+- N: 8
+  pdf:
+    type: "gauss"
+    sigma_0: 1
+    sigma_w: 1
+- N: 8
+  pdf:
+    type: "gauss"
+    sigma_0: 1
+    sigma_w: 1
+eig:
+  data: "dense"
+num_int_method:
+  type: "step_wise"
+  method: "matrix_exponential"

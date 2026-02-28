@@ -1,0 +1,12 @@
+- type: "gauss"
+  mean: 3
+  sigma: 0.7071067811865476
+- type: "gauss"
+  mean: 0
+  sigma: 0.7071067811865476
+- type: "gauss"
+  mean: -3
+  sigma: 0.7071067811865476
+- type: "gauss"
+  mean: 0
+  sigma: 0.7071067811865476

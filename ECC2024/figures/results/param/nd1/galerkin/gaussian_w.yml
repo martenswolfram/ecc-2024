@@ -1,0 +1,15 @@
+name: "g-w"
+color: "r"
+marker: "o"
+linestyle: "dotted"
+dist:
+- N: 30
+  pdf:
+    type: "gauss"
+    sigma_0: 1
+    sigma_w: 1.2
+eig:
+  data_format: "dense"
+num_int_method:
+  type: "step_wise"
+  method: "matrix_exponential"

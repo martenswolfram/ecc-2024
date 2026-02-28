@@ -1,0 +1,4 @@
+dt: 0.01
+T_max: 3
+down_sample: 10
+t_stat_eval: 1

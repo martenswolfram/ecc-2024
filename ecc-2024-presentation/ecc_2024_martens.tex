@@ -1,0 +1,551 @@
+% arara: pdflatex: { interaction : nonstopmode }
+% arara: biber: { options: ['--isbn-normalise'] }
+\documentclass[t, aspectratio=169, fontsize=10, english, table]{_style/tudelft-beamer}
+
+\usepackage{animate}
+\usepackage{transparent}
+
+\definecolor{lightgreen}{RGB}{210,255,210}
+\definecolor{lightred}{RGB}{255,210,210}
+% \includeonlyframes{current}% beamer documentation \S 4.3.3
+
+\title[Transient Solutions of the Fokker-Planck Equation]{Transient Solutions of the Fokker-Planck Equation using a Galerkin-Method with Weighted Test Functions}
+\author{W.~Martens\inst{1} \and R.~Ferrari\inst{1}}
+\date{28 June, 2024}
+% define a graphic to be shown next to the title
+\titlegraphic{\includegraphics[width=0.25\paperwidth]{figures/title.eps}}
+
+% optional:
+% \setlength{\titlesplitpos}{-0.5\paperwidth}
+% mind that in this case, the white pane is the background, and the blue one on top.
+
+\institute{
+  \strut\llap{\inst{1}\,}Delft Center for Systems and Control,\\ TU Delft,
+  Netherlands}
+\date[28 June, 2024]{European Control Conference, 2024}
+
+\addbibresource{bibfile.bib}
+
+
+\begin{document}
+
+% \def\skipanim{}
+
+\newcommand{\mathhighlight}[2]{\colorbox{#1}{$\displaystyle#2$}}%
+\newcommand{\althighlight}[3]{\hspace{-\fboxsep}\alt<#2>{\colorbox{#1}{#3}}{\colorbox{white}{#3}}\hspace{-\fboxsep}}%1. color, 2. onslide, 3. content, 
+
+\newcommand{\animationnonauto}[7]{% 1. path, 2. start, 3. end, 4. fps, 5. timeslinewidth, 6. fromslide, 7. toslide
+\ifdefined\skipanim
+\only<#6>{\includegraphics[width=#5\linewidth]{#1#2}}
+\else
+\only<#6>{\animategraphics[width=#5\linewidth, loop]{#4}{#1}{#2}{#3}}
+\fi
+\unless\ifnum #6=#7
+\only<#7>{\includegraphics[width=#5\linewidth]{#1#3}}
+\fi
+}
+
+{
+% \setbeamertemplate{footline}{}
+\leftfooterwhitetrue
+\rightfooterwhitetrue
+\titleframe
+
+}
+
+
+\begin{frame}
+	\frametitle{Overview}
+	\centering
+	\fbox{
+	\parbox{0.7\linewidth}{
+		\begin{itshape}
+			\centering\althighlight{lightgreen}{5}{``Transient Solutions} of the \althighlight{lightgreen}{2}{Fokker-Planck Equation}\\
+			using a \althighlight{lightgreen}{3}{Galerkin-Method} with \althighlight{lightgreen}{4}{Weighted Test Functions''}
+		\end{itshape}
+		}}
+	\begin{itemize}
+		\item \althighlight{lightgreen}{2}{Introduction}
+		\begin{itemize}
+			\item \althighlight{lightgreen}{2}{Diffusion Process and Fokker-Planck Equation}
+		\end{itemize}
+		\item \althighlight{lightgreen}{3-4}{Weak FPE solution}
+		\begin{itemize}
+			\item \althighlight{lightgreen}{3}{Approximate solution}
+			\item \althighlight{lightgreen}{4}{Weighted test functions}
+		\end{itemize}
+		\item \althighlight{lightgreen}{5}{Results}
+		\begin{itemize}
+			\item \althighlight{lightgreen}{5}{Stationary and transient solutions for 2D and 4D problems}
+		\end{itemize}
+		\item Discussion and Outlook
+	\end{itemize}
+\end{frame}
+
+\begin{frame}
+	\frametitle{Introduction - Linear oscillator}
+	\begin{columns}
+		\column{0.5\textwidth}
+		\begin{block}{Linear oscillator}
+			\begin{figure}
+				\centering
+				\includegraphics[width=0.4\linewidth]{figures/lin_osc.pdf}\hfill\includegraphics[width=0.35\linewidth]{figures/linear_potential.pdf}
+			\end{figure}
+			Linear Equation of motion:
+			\vspace{-5pt}
+			\begin{align*}
+				m\ddot{X}_t + d \dot{X}_t \mathhighlight{lightgreen}{+ c X_t} = F_t
+			\end{align*}
+			\vspace{-10pt}      
+		\end{block}
+		\column{0.4\textwidth}
+		\centering
+		Probability density function (pdf) $p(t, x_1, x_2)$	
+		\begin{figure}
+				\animationnonauto{figures/linear_stable_2d/images_}{000}{039}{8}{1}{1}{2}
+				% \only<2>{\includegraphics[width=\linewidth]{figures/linear_stable_2d/images_039}}
+			\end{figure}		
+		\end{columns}
+		\vspace{-30pt}
+		\centering
+		\onslide<2->{\colorbox{lightgreen}{$\Rightarrow$ The pdf remains \textbf{Gaussian}}}.
+\end{frame}
+
+\begin{frame}
+	\frametitle{Introduction - Nonlinear oscillator}
+	\begin{columns}
+    \column{0.5\textwidth}
+		\begin{block}{Nonlinear oscillator (Duffing)}
+			\begin{figure}
+				\centering
+				\includegraphics[width=0.4\linewidth]{figures/duff_osc.pdf}\hspace{10pt}\includegraphics[width=0.35\linewidth]{figures/nonlinear_potential.pdf}
+			\end{figure}
+			Equation of motion:
+			\vspace{-5pt}
+			\begin{align*}
+				m\ddot{X}_t + d \dot{X}_t \mathhighlight{lightred}{- \alpha X_t + \beta X_t^3} = F_t 
+			\end{align*}
+			\vspace{-10pt}
+		\end{block}
+		% \begin{itemize}
+		% 	\item Nonlinear EOM (Duffing oscillator):
+		% 	\begin{align*}
+		% 		m\ddot{X}_t + d \dot{X}_t \mathhighlight{lightred}{- \alpha X_t + \beta X_t^3} = F_t 
+		% 	\end{align*}
+		% \end{itemize}
+		\column{0.4\textwidth}
+		\centering
+		Probability density function (pdf) $p(t, x_1, x_2)$	
+		\begin{figure}
+				\animationnonauto{figures/nonlinear_stable_2d/images_}{000}{053}{8}{1}{1}{2}
+			\end{figure}		
+		\end{columns}
+		\vspace{-30pt}
+		\centering
+		\onslide<2->{
+			\colorbox{lightred}{
+		$\Rightarrow$ \textbf{Non-Gaussian} pdfs.}}
+\end{frame}
+
+\begin{frame}
+	\frametitle{Introduction - Fokker-Planck equation} 
+  	\begin{columns}
+		\column{.5\linewidth}
+		\begin{itemize}
+			\item Diffusion Process (DP):
+			\only<1>{
+				\begin{align*}
+					\mathhighlight{white}{\text{d}{X}_t} = \mathhighlight{white}{\underbrace{{f}({X}_t)\text{d}t}_{\text{Drift}}} + \mathhighlight{white}{\underbrace{{G}({X}_t)\text{d}{W}_t}_{\text{Diffusion}}}
+				\end{align*}
+			}
+			\only<2>{
+				\begin{align*}
+					\mathhighlight{white}{\text{d}{X}_t} = \mathhighlight{lightgreen}{\underbrace{{f}({X}_t)\text{d}t}_{\text{Drift}}} + \mathhighlight{lightred}{\underbrace{{G}({X}_t)\text{d}{W}_t}_{\text{Diffusion}}}
+				\end{align*}
+			}
+			\only<3>{
+				\begin{align*}
+					\mathhighlight{lightgreen}{\text{d}{X}_t} = \mathhighlight{lightgreen}{\underbrace{{f}({X}_t)\text{d}t}_{\text{Drift}}} + \mathhighlight{white}{\transparent{0.3}\underbrace{{G}({X}_t)\text{d}{W}_t}_{\text{Diffusion}}}
+				\end{align*}
+			}
+			\only<4>{
+				\begin{align*}
+					\mathhighlight{lightred}{\text{d}{X}_t} = \mathhighlight{white}{\transparent{0.3}\underbrace{{f}({X}_t)\text{d}t}_{\text{Drift}}} + \mathhighlight{lightred}{\underbrace{{G}({X}_t)\text{d}{W}_t}_{\text{Diffusion}}}
+				\end{align*}
+			}
+			\item<2-> Fokker-Planck equation (FPE):
+			\only<1>{
+				\begin{align*}
+					\phantom{\mathhighlight{white}{\frac{\partial p(t,{x})}{\partial t}}=}&\phantom{\mathhighlight{white}{-\sum_{i=1}^d\frac{\partial}{\partial x_i} \left( p(t,{x}) f_i({x})\right)}}\\
+					&\phantom{+\mathhighlight{white}{\frac{1}{2}\sum_{i=1}^d\sum_{j=1}^d\frac{\partial^2}{\partial x_i\partial x_j} \left( p(t,{x}) B_{ij}({x})\right)}}
+				\end{align*}
+			}
+			\only<2>{
+				\begin{align*}
+					{\mathhighlight{white}{\frac{\partial p(t,{x})}{\partial t}}=}&{\mathhighlight{lightgreen}{-\sum_{i=1}^d\frac{\partial}{\partial x_i} \left( p(t,{x}) f_i({x})\right)}}\\
+					&{+\mathhighlight{lightred}{\frac{1}{2}\sum_{i=1}^d\sum_{j=1}^d\frac{\partial^2}{\partial x_i\partial x_j} \left( p(t,{x}) B_{ij}({x})\right)}}
+				\end{align*}
+			}
+			\only<3>{
+				\begin{align*}
+					{\mathhighlight{lightgreen}{\frac{\partial p(t,{x})}{\partial t}}=}&{\mathhighlight{lightgreen}{-\sum_{i=1}^d\frac{\partial}{\partial x_i} \left( p(t,{x}) f_i({x})\right)}}\\
+					&{+\mathhighlight{white}{\transparent{0.3}\frac{1}{2}\sum_{i=1}^d\sum_{j=1}^d\frac{\partial^2}{\partial x_i\partial x_j} \left( p(t,{x}) B_{ij}({x})\right)}}
+				\end{align*}
+			}
+			\only<4>{
+				\begin{align*}
+					{\mathhighlight{lightred}{\frac{\partial p(t,{x})}{\partial t}}=}&{\mathhighlight{white}{\transparent{0.3}-\sum_{i=1}^d\frac{\partial}{\partial x_i} \left( p(t,{x}) f_i({x})\right)}}\\
+					&{+\mathhighlight{lightred}{\frac{1}{2}\sum_{i=1}^d\sum_{j=1}^d\frac{\partial^2}{\partial x_i\partial x_j} \left( p(t,{x}) B_{ij}({x})\right)}}
+				\end{align*}
+			}
+		\end{itemize}	
+
+  		\column{.45\linewidth}
+		\centering
+		\only<3>{
+			\colorbox{lightgreen}{
+				\begin{minipage}{1\linewidth}
+					\centering
+					No diffusion $\Rightarrow$ ``Purely deterministic''
+					\begin{figure}
+						\animationnonauto{figures/results_2d_no_diff/dyn/anim_N_i50/result_x0_x1_}{000}{020}{8}{.6}{3}{3}
+					\end{figure}
+					FPE resembles \textbf{transport equation}:
+					\vspace{-10pt}
+					\begin{align*}
+						\frac{\partial \rho(t,{x})}{\partial t}+\text{div}\left\{ \rho(t,{x}) {v}(t,{x})\right\}= & 0.				
+					\end{align*}
+				\end{minipage}	
+			}
+		}
+		\only<4>{
+			\colorbox{lightred}{
+				\begin{minipage}{1\linewidth}
+					\centering
+					No drift $\Rightarrow$ ``Purely random''
+					\begin{figure}
+						\animationnonauto{figures/results_2d_no_drift/dyn/anim_N_i50/result_x0_x1_}{000}{020}{8}{.6}{4}{4}
+					\end{figure}
+					FPE resembles \textbf{heat equation}:
+					\vspace{-10pt}
+					\begin{align*}
+						\frac{\partial T(t,{x})}{\partial t}= & k \sum_{i=1}^d \frac{\partial^2 }{\partial x_i^2}\{T(t,{x})\}.
+					\end{align*}
+				\end{minipage}	
+			}
+		}
+	\end{columns}
+\end{frame}
+  
+\begin{frame}
+	\tiny
+	\frametitle{Galerkin-method (1D)}
+	\begin{columns}	
+		\column{0.6\linewidth}
+		\begin{itemize}
+			\item Approximate solution:
+			\vspace{-7pt}
+			\only<1>{
+				\begin{align*}
+					\tilde{p}(t, x) = \sum_{n=0}^N\mathhighlight{white}{c_n(t)}\mathhighlight{white}{u_n(x)}\qquad u_n(x) \in U_N
+				\end{align*}
+			}
+			\only<2>{
+				\begin{align*}
+					\tilde{p}(t, x) = \sum_{n=0}^N\mathhighlight{white}{c_n(t)}\mathhighlight{lightgreen}{u_n(x)}\qquad u_n(x) \in U_N
+				\end{align*}
+			}
+			\only<3->{
+				\begin{align*}
+					\tilde{p}(t, x) = \sum_{n=0}^N\mathhighlight{lightred}{c_n(t)}\mathhighlight{lightgreen}{u_n(x)}\qquad u_n(x) \in U_N
+				\end{align*}
+			}
+			\item<2-> Solution space $U_N$: Weighted polynomials \textcolor{tud-blue}{[1]}
+			\vspace{-7pt}
+			\begin{align*}
+				\mathhighlight{lightgreen}{u_n(x) = a_n(x) p_0(x)}.
+			\end{align*}
+			\item<3-> Weak formulation (Galerkin-method):
+			\vspace{-7pt}
+			\begin{align*}
+				\int v_n(x) \underbrace{R(\tilde{p}(t, x))}_{\text{FPE residual}}\ \text{d}x = 0,\qquad \forall v_n(x) \in V_N.
+			\end{align*}
+			\onslide<4>{\makebox(0,0){\put(\linewidth,7.5\normalbaselineskip){%
+			$\left.\rule{0pt}{2.4\normalbaselineskip}\right\}\quad \Rightarrow \quad $ 
+			\begin{tabular}{|c|}
+				\hline
+				Linearity of the FPE:\\
+				$\begin{aligned}
+					\mathhighlight{lightred}{\dot{{c}}(t) = {H}{c}(t)}
+				\end{aligned}$\\
+				\hline
+			\end{tabular}}}}
+			\vspace{-10pt}
+		\end{itemize}
+		\column{0.4\linewidth}
+		\vspace{-20pt}
+		\centering
+		\begin{figure}
+			\onslide<2->\includegraphics[width=1\linewidth]{figures/weighted_pols.pdf}
+		\end{figure}
+	\end{columns}
+	{
+		\small 
+		\textcolor{tud-blue}{[1] W. Martens et al (2012)}, ``Calculation of high-dimensional probability density functions of stochastically excited nonlinear mechanical systems'', Nonlinear Dynamics
+	}
+	\vspace{100pt}
+\end{frame}
+
+\begin{frame}
+	\frametitle{Weighted test functions (1D)}
+	\begin{columns}
+		\column{0.55\linewidth}
+		\begin{itemize}
+			\item Previously \textcolor{tud-blue}{[1]}: Orthogonal polynomials $a_n(x)$ used as test functions $v_n(x)$.
+			\item<2-> Current approach: \textit{Weighted} test functions:
+			\begin{align*}
+				v_n(x) &= a_n(x) p_w(x).
+			\end{align*}
+			\item<3-> Weighting function $p_w(x)$ generally independent of $p_0(x)$,
+			\begin{align*}
+				p_0(x) \ne p_w(x). 
+			\end{align*} 
+		\end{itemize}
+		\column{0.45\linewidth}
+		\centering
+		\onslide<4->{1D-system, $N=30$
+		\begin{figure}
+			\includegraphics[width=1\linewidth]{figures/results_1d_stat.pdf}
+		\end{figure}}
+	\end{columns}
+	{
+		\small 
+		\textcolor{tud-blue}{[1] W. Martens et al (2012)}, ``Calculation of high-dimensional probability density functions of stochastically excited nonlinear mechanical systems'', Nonlinear Dynamics
+	}
+	\vspace{100pt}
+\end{frame}
+
+
+\begin{frame}
+	\frametitle{Linear system structure}
+	\begin{columns}
+		\column{0.55\linewidth}
+		\begin{itemize}
+			\item Linear system $\dot{{c}}(t) = {H}{c}(t)$
+			\item Careful selection of $U_N, V_N$ (orthogonal polynomials) yields sparse matrix ${H}$.
+			\item<2-> \althighlight{lightred}{2-}{Hyperbolic index truncation (HIT) \textcolor{tud-blue}{[2]}}
+			\begin{itemize}
+				\item Common in polynomial chaos expansion methods
+			\end{itemize}			 
+		\end{itemize}	
+		\column{0.45\linewidth}
+		2D-system: $H$-matrix, $N_1 = N_2 = 8$
+		\vspace{-10pt}
+		\begin{figure}
+			\begin{overprint}
+				\only<1>{\includegraphics[width=0.4\linewidth]{figures/H_2d_full.pdf}}
+				\only<2->{\includegraphics[width=0.4\linewidth]{figures/H_2d_full_and_trunc.pdf}}								
+			\end{overprint}
+		\end{figure}
+	\end{columns}
+	\vspace{-12pt}
+	\only<2->{
+		\small 
+		\textcolor{tud-blue}{[2] G. Blatman, B. Sudret (2011)}, ``Adaptive sparse polynomial chaos expansion based on least angle regression'', Journal of Computational Physics
+	}
+	\vspace{100pt}
+\end{frame}
+
+\begin{frame}
+	\frametitle{Results - Duffing oscillator (2D)}
+	Stationary solutions $\tilde{p}_\text{\tiny stat}(x_1, x_2)$ for increasing $N_1, N_2$
+	\begin{itemize}
+		\item $p_0$ - bivariate Gaussian $\mathcal{N}((0, 0)^T, \text{diag}(\sigma_1, \sigma_2))$  
+	\end{itemize}
+	\begin{columns}
+		\column{0.5\linewidth}	
+		\begin{figure}
+			\begin{overprint}
+			\centering
+			\onslide<1 >\includegraphics[width=0.95\linewidth]{figures/results_2d_stat/result_N_i0_x0_x1.png}
+			\onslide<2 >\includegraphics[width=0.95\linewidth]{figures/results_2d_stat/result_N_i4_x0_x1.png}
+			\onslide<3 >\includegraphics[width=0.95\linewidth]{figures/results_2d_stat/result_N_i8_x0_x1.png}
+			\onslide<4 >\includegraphics[width=0.95\linewidth]{figures/results_2d_stat/result_N_i12_x0_x1.png}
+			\onslide<5 >\includegraphics[width=0.95\linewidth]{figures/results_2d_stat/result_N_i16_x0_x1.png}
+			\onslide<6->\includegraphics[width=0.95\linewidth]{figures/results_2d_stat/result_N_i20_x0_x1.png}
+			\end{overprint}
+		\end{figure} 
+		\column{0.5\linewidth}
+		\begin{figure}
+			\centering
+			\includegraphics[width=1\linewidth]{figures/results_2d_stat/exact_x0_x1.png}
+		\end{figure}
+	\end{columns}
+\end{frame}
+
+\begin{frame}
+	\frametitle{Computation times - Duffing oscillator (2D)}
+	\begin{itemize}
+		\item Integrated squared error (ISE) for $N_1, N_2 = 10, \cdots, 50$
+	\end{itemize}
+	\begin{figure}
+		\includegraphics[width=0.6\linewidth]{figures/comp_times_2d.pdf}
+	\end{figure} 
+\end{frame}
+
+\begin{frame}
+	\frametitle{Results - 2 Coupled Van-der-Pol oscillators (4D)}
+	\vspace{20pt}
+	\begin{columns}
+		\column{0.45\linewidth}
+		\vspace{30pt}
+		\begin{figure}
+			\centering
+			\includegraphics[width=0.8\linewidth]{figures/vanderpol_osc.pdf}
+		\end{figure}
+		\column{0.55\linewidth}
+		Stationary 2D-marginal pdfs
+		\centering
+		\begin{figure}
+			\centering
+			\includegraphics[width=0.9\linewidth]{figures/pdf_4d_plain.pdf}
+		\end{figure}
+	\end{columns}
+\end{frame}
+
+\begin{frame}
+	\frametitle{Results - 2 Coupled Van-der-Pol oscillators (4D)}
+	\vspace{20pt}
+	\centering
+	Transient 2D-marginal pdfs
+	\begin{figure}
+		\animationnonauto{figures/results_4d_double_vanderpol/dyn/anim_N_i30/result_}{000}{159}{8}{0.7}{1}{2}
+	\end{figure}
+\end{frame}
+
+\begin{frame}
+	\frametitle{Outlook - Linear system structure}
+	\begin{itemize}
+		\item Better understand spectral properties of ${H}$ 
+		\begin{itemize}
+			\item Ergodic systems: eigenvalues of ${H}$-matrix (stability)\\
+			$\Rightarrow$ Automatic selection of $p_0$ and $p_w$
+		\end{itemize}
+		\item<2-> Exploit structure of ${H}$-matrix in high dimensions 
+		\begin{itemize}
+			\item Matrix sparsity
+			\item Construction of $H$
+			\only<2>{\begin{align*}
+				{H}=& \sum_{k} \eta_{k} \mathhighlight{white}{\bigotimes_{l = 1}^{d}{H}^{(l)}_{k_l}}
+			\end{align*}}
+			\only<3>{\begin{align*}
+				{H}=& \sum_{k} \eta_{k} \mathhighlight{lightgreen}{\bigotimes_{l = 1}^{d}{H}^{(l)}_{k_l}}
+			\end{align*}}
+			\only<3>{\begin{align*}
+				\mathhighlight{lightgreen}{\Rightarrow \text{Sparse tensor methods}}
+			\end{align*}}
+		\end{itemize}
+	\end{itemize}
+\end{frame}
+
+\begin{frame}
+	\frametitle{Outlook - Nonlinear filtering}
+	\begin{columns}
+		\column{0.6\linewidth}
+		\begin{itemize}
+			\item Measurement update in recursive filter
+			\begin{align*}
+				{p}(t, x) \xrightarrow{y(t)} {p}^+(t, x)
+			\end{align*}
+			\item Update approximate solution
+			\begin{align*}
+				\tilde{p}(t, x) \xrightarrow{y(t)} \tilde{p}^+(t, x)
+			\end{align*}
+			\item Update expansion coefficients
+			\begin{align*}
+				c(t) \xrightarrow{y(t)} c^+(t).
+			\end{align*}
+			\textit{without} computing (or integrating over) $\tilde{p}(t, x)$.
+		\end{itemize}
+		\column{0.4\linewidth}
+		\begin{figure}
+			\begin{overprint}
+				\only<1>  {\includegraphics[width=1\linewidth]{figures/filtering/filtering_00.pdf}}
+				\only<2>  {\includegraphics[width=1\linewidth]{figures/filtering/filtering_01.pdf}}
+				\only<3>  {\includegraphics[width=1\linewidth]{figures/filtering/filtering_02.pdf}}
+				\only<4>  {\includegraphics[width=1\linewidth]{figures/filtering/filtering_03.pdf}}
+				\only<5>  {\includegraphics[width=1\linewidth]{figures/filtering/filtering_04.pdf}}
+				\only<6>  {\includegraphics[width=1\linewidth]{figures/filtering/filtering_05.pdf}}
+				\only<7>  {\includegraphics[width=1\linewidth]{figures/filtering/filtering_06.pdf}}
+			\end{overprint}
+		\end{figure}		
+	\end{columns}
+\end{frame}
+
+{
+  \setlength\splitpos\paperwidth
+  \leftfooterwhitetrue
+  \rightfooterwhitetrue
+  \renewcommand{\bginsert}{\hspace*{-3ex}\smash{\raisebox{0ex}{\color{tud-blue}\tudflame[50ex]}}\hfill}
+  \begin{frame}
+    \leftfooterwhitetrue
+    \renewcommand{\rightfooter}{}
+    \vfill
+    \vfill
+    \vfill
+    \color{white}
+    \raggedleft
+    {\usebeamerfont{title}\color{white}\huge Thank you}\\\medskip
+    \hfill \large{\insertshortauthor}
+  \end{frame}
+}
+
+\begin{frame}
+	\frametitle{Discussion - Properties of the linear system}
+	\begin{columns}
+		\column{0.6\linewidth}
+		\begin{itemize}
+			\item Linear system for expansion coefficients $c(t)$:
+			\begin{align*}
+				\dot{c}(t) = H c(t)
+			\end{align*}
+			\item<2-> For ergodic processes $X_t$:
+			\begin{align*}
+				\lim_{t \rightarrow \infty} p(t, x) = p_\text{\tiny stat}(x),
+			\end{align*}
+			\item<3-> $p_\text{\tiny stat}(x)$ solves the stationary FPE (1D)
+			\only<3-4>{\begin{align*}
+				\Rightarrow \mathhighlight{white}{0 = H c_\text{\tiny stat}}.
+			\end{align*}}
+			\only<5>{\begin{align*}
+				\Rightarrow \mathhighlight{lightgreen}{0 = H c_\text{\tiny stat}}.
+			\end{align*}}
+			\item<4-> Expansion coefficients in $\dot{c}(t) = H c(t)$:
+			\only<4>{\begin{align*}
+				\mathhighlight{white}{\lim_{t \rightarrow \infty} c(t) = c_\text{\tiny stat}}
+			\end{align*}}
+			\only<5>{\begin{align*}
+				\mathhighlight{lightred}{\lim_{t \rightarrow \infty} c(t) = c_\text{\tiny stat}}
+			\end{align*}}
+			\onslide<5>{\makebox(0,0){\put(\linewidth,23\normalbaselineskip){%
+			$\left.\rule{0pt}{7\normalbaselineskip}\right\} \Rightarrow  $ 
+			\fbox{\parbox{5cm}{
+			${H}$ should have:
+			\begin{itemize}
+				\item exactly \colorbox{lightgreen}{\textbf{one zero-eigenvalue}},
+				\item otherwise \colorbox{lightred}{\textbf{negative eigenvalues}}.
+			\end{itemize}}}
+			}}}
+		\end{itemize}
+		\column{0.4\linewidth}
+		% \only<5->{ ${H}$ should have
+		% \begin{itemize}
+		% 	\item exactly \textbf{one zero-eigenvalue}, and
+		% 	\item otherwise \textbf{negative eigenvalues}.
+		% \end{itemize}}
+	\end{columns}
+	
+\end{frame}
+\addtocounter{framenumber}{-1}
+
+\end{document}

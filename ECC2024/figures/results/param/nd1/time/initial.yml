@@ -1,0 +1,3 @@
+- type: "gauss"
+  mean: 0
+  sigma: 0.5
